@@ -23,12 +23,17 @@ EN: Canonical project model for reproducible zero-to-online setup.
   host-gated and never automatic.
 
 Use `/usr/bin/fm350-flow` to select or inspect a flow. Exactly one flow may own
-the modem; all flows are disabled unless explicitly connected.
+the modem; all flows are disabled unless explicitly connected or started by an
+explicit boot policy.
 
 Exactly one profile may own the modem control and serial ports at a time. All
 profiles remain disabled until their required USB composition is detected.
-The Foxconn QMI flow waits on netifd's parent and DHCP-child state plus an
-IPv4 lease; it does not issue standalone QMI requests after `ifup`.
+The Foxconn QMI boot selector runs from `rc.local`, selects configuration 1,
+waits for `qmi_wwan` to settle, then starts the QMI profile through netifd.
+The profile stays `auto=0` to prevent startup races and `defaultroute=0` to
+preserve the Wi-Fi route. The runtime flow waits on netifd's parent and
+DHCP-child state plus an IPv4 lease; it does not issue standalone QMI requests
+after `ifup`.
 
 ## 2. Interface Naming Rules
 

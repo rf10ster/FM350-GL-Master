@@ -119,10 +119,19 @@ was tested with that SIM.
 
 ## FOXCONN_T77W968_QMI
 
-Independent QMI profile for USB `413c:81d7`. USB configuration 1 must already
-be selected and bound to `qmi_wwan`; the flow checks this and does not switch
-USB configurations or issue AT/QMI reset commands. Do not confuse the USB
+Independent QMI profile for USB `413c:81d7`. Do not confuse the USB
 configuration number with `AT+USBSWITCH`.
+
+At boot, `/etc/rc.local` launches `/root/foxconn-qmi-boot.sh`. The selector
+waits for this exact modem, selects USB configuration 1 through sysfs if needed,
+then requires three consecutive checks of `qmi_wwan`, `/dev/cdc-wdm0`, and
+`wwan0` before calling `ifup wan_foxconn_qmi` through netifd. It does not send
+AT commands, reset the modem, restart the whole network, or run a separate QMI
+client. The old FM350-specific `/root/restore_modem.sh` is no longer called at
+boot.
+
+The runtime flow still requires configuration 1 to be selected and bound to
+`qmi_wwan`; it checks readiness but does not switch USB configurations.
 
 ```sh
 /usr/bin/fm350-flow connect FOXCONN_T77W968_QMI internet ipv4
@@ -141,12 +150,21 @@ and syslog tag `fm350-flow`; follow them with `logread -f | grep fm350-flow`.
 The reference UCI profile is
 `00_current_config/configs/uci-foxconn-t77w968-qmi-profile.conf`.
 
-The profile keeps `auto=0`, `defaultroute=0`, and `peerdns=0`, so starting QMI
-does not replace the Wi-Fi default route. A ready result confirms a bearer and
-DHCP address, not Internet access; test traffic separately with a temporary
-host route that is removed afterward. On 2026-12-31, after allowing startup
-callbacks to settle, the replacement MegaFon SIM obtained a DHCP lease and a
-5/5 ICMP test passed through QMI.
+The profile keeps `auto=0` so netifd cannot race USB composition selection;
+the boot selector explicitly calls `ifup` after QMI is ready. `defaultroute=0`
+and `peerdns=0` keep the Wi-Fi default route and DNS unchanged. A ready result
+confirms a bearer and DHCP address, not Internet access; test traffic separately
+with a temporary host route that is removed afterward. On 2026-12-31, after
+allowing startup callbacks to settle, the replacement MegaFon SIM obtained a
+DHCP lease and a 5/5 ICMP test passed through QMI.
+
+Boot selector verification on 2026-12-30: after reboot the modem initially
+enumerated in USB configuration 2, was switched to configuration 1, and bound
+to `qmi_wwan`. The QMI parent and DHCP child became ready with lease
+`10.3.224.17/30` after approximately 154 seconds of readiness polling. The
+default route remained on Wi-Fi (`192.168.1.1` via `phy0-sta0`); UCI remains
+`auto=0` and `defaultroute=0`. This verifies boot selection and DHCP readiness,
+not Internet reachability.
 
 ## MBIM
 
