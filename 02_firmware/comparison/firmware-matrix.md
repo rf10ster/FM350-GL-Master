@@ -13,7 +13,10 @@ EN: Working matrix for comparing FM350-GL firmware versions and profile behavior
 
 | Firmware ID | Source | Date tested | USB mode(s) | ATC status | DHCP fallback status | Known issues | Rollback artifact | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| unknown-current | in-device baseline | 2026-07-27 | 40/41 (observed), active 41 | recovered after PDP policy fix | pending | missing pdptype caused SESSION_FAILED in ATC cycle | not yet archived | conditional pass |
+| unknown-current | in-device baseline | 2026-09-14 | 40/41 (observed), mode 41 remains RNDIS | PDP activates manually; RNDIS DHCP receives no frames | fail | mode 40 produced the same RNDIS composition; USB re-enumeration and stale tty nodes observed | router backup; modem recovery still pending | reject for internet path |
+| lenovo-windows-ds556771 | official Lenovo package | 2026-09-14 | not tested | not tested | not tested | package `3.0.4.10` includes Fibocom FM350 flash components; exact modem image/FRU match unverified | not downloaded | candidate, do not flash |
+| lenovo-ubuntu-ds568880 | official Lenovo package | 2026-09-14 | not tested | not tested | not tested | tool `2.0.25`; Ubuntu 24.04/26.04 only in README; exact modem image/FRU match unverified | not downloaded | candidate, do not flash |
+| lenovo-ubuntu-ds568880-payload | official Lenovo/Fibocom payload | 2026-09-14 | not tested | not tested | not tested | payload `81600.6002.99.29.23.11`; preloader/download-agent present; FRU mapping not explicit | archive saved; modem backup/recovery not rehearsed | candidate, do not flash |
 | candidate-A | official/custom | YYYY-MM-DD | fill | pass/fail | pass/fail | fill | link | continue/stop |
 | candidate-B | official/custom | YYYY-MM-DD | fill | pass/fail | pass/fail | fill | link | continue/stop |
 

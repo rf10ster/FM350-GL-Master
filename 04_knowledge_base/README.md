@@ -9,6 +9,11 @@
 - **usb_modes/** – описание режимов USB (MBIM, QMI, RNDIS, ECM)
 - **lifecycle/** – жизненный цикл устройства: загрузка, работа, выключение
 
+Current-build return notes:
+
+- `lifecycle/fm350-gl-current-build-notes.md` — verified USB, ATC_DHCP,
+  RNDIS, stale-node, preloader, power, flow, and firmware safety behavior.
+
 ## 🧠 Задача раздела
 
 Собрать систематизированные технические знания, необходимые для диагностики, настройки и повседневной работы с модемом.

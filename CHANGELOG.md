@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased] - Added router diagnostics and transfer tooling
+
+- Connected the router temporarily through Wi-Fi client `Netcraze-5929` to restore
+	package-feed access; corrected the router clock so HTTPS validation succeeded.
+- Installed `openssh-sftp-server`, `rsync`, `coreutils-base64`, `usbutils`, `uqmi`,
+	`qmi-utils`, `kmod-usb-net-qmi-wwan`, and `kmod-usb-serial-option`.
+- Confirmed existing `socat`, `umbim`, MBIM/RNDIS/serial kernel support, and PPP
+	tooling; verified SFTP transfer with a real SCP test.
+- Deferred ModemManager, MBIM/QMI activation, firmware/composition changes, and
+	final ATC internet acceptance because the modem remains in RNDIS+serial mode
+	without `/dev/cdc-wdm*`, and ModemManager could conflict with ATC ownership.
+
 ## [1.40.0] - Added firmware backup/restore runbook with project-local scripts
 
 - Added guide:

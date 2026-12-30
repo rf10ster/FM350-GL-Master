@@ -1,7 +1,7 @@
-# NC2312 Hardware Baseline (RU/EN)
+# Vertell VT-STATION-BLUE Hardware Baseline (RU/EN)
 
-RU: Минимальный hardware baseline перед интеграцией FM350-GL через NC2312.
-EN: Minimal hardware baseline before integrating FM350-GL via NC2312.
+RU: Минимальный hardware baseline перед интеграцией FM350-GL через VT-STATION-BLUE.
+EN: Minimal hardware baseline before integrating FM350-GL via VT-STATION-BLUE.
 
 ## Scope
 
@@ -21,6 +21,12 @@ EN: Minimal hardware baseline before integrating FM350-GL via NC2312.
 
 - avoid weak USB hubs for first bring-up
 - prefer direct host USB connection for initial validation
+- use the optional 12 V, 1-2 A input for flashing and soak tests
+- the specified barrel connector is 5.5 x 2.1 mm
+- Current experiment policy: use USB-only as the baseline; add external 12 V
+   only if a controlled A/B run shows disconnects or resets depend on it.
+- The OpenWrt hotplug repair hook may recreate stale Fibocom tty nodes from
+   sysfs major/minor, but it does not initialize the modem or choose an AT port.
 - if brownouts suspected: reduce load and retest before software changes
 
 ## Thermal Baseline

@@ -26,13 +26,15 @@ lsusb | grep -Ei 'fibocom|2cb7|0e8d'
 ## Step 2: Capture Modem Version and Config Snapshot
 
 ```sh
-# Replace /dev/ttyUSB3 with active AT port
-echo -e 'ATI\r' | socat -T10 - /dev/ttyUSB3,raw,echo=0,crnl
-echo -e 'AT+CGMR\r' | socat -T10 - /dev/ttyUSB3,raw,echo=0,crnl
-echo -e 'AT+QCFG?\r' | socat -T10 - /dev/ttyUSB3,raw,echo=0,crnl
+sh 00_current_config/scripts/capture_modem_baseline.sh fm350-router \
+	> modem-baseline-$(date +%Y%m%d-%H%M%S).txt
 ```
 
-Save raw outputs to timestamped text files.
+The helper accepts only character devices, excludes the observed `ff/42/01`
+bootstrap endpoint, redacts IMEI output, and queries the Fibocom-specific
+`AT+GTUSBMODE` state without changing it.
+
+Do not use Quectel `AT+QCFG` commands with this modem.
 
 ## Step 3: Capture Router Network Backup
 

@@ -46,15 +46,35 @@ if [ -f /lib/netifd/proto/atc.sh ]; then
   ls -l /lib/netifd/proto/atc.sh > "$REMOTE_DIR/atc.sh_${TS}.mode" 2>&1 || true
 fi
 
-# Best-effort modem AT snapshot if ttyUSB3 and gcom are available.
-if command -v gcom >/dev/null 2>&1 && [ -c /dev/ttyUSB3 ]; then
+# Best-effort modem AT snapshot from the first responsive character device.
+AT_PORT=""
+if command -v socat >/dev/null 2>&1; then
+  for port in /dev/ttyUSB*; do
+    [ -c "$port" ] || continue
+    tty_path="$(readlink -f "/sys/class/tty/${port##*/}/device" 2>/dev/null)"
+    interface_path="${tty_path%/*}"
+    subclass="$(cat "$interface_path/bInterfaceSubClass" 2>/dev/null)"
+    protocol="$(cat "$interface_path/bInterfaceProtocol" 2>/dev/null)"
+    [ "$subclass:$protocol" = "42:01" ] && continue
+    if printf 'AT\r' | socat -T2 - "$port,raw,echo=0,crnl" 2>/dev/null | grep -q 'OK'; then
+      AT_PORT="$port"
+      break
+    fi
+  done
+fi
+if command -v gcom >/dev/null 2>&1 && [ -n "$AT_PORT" ]; then
   {
+    echo "AT_PORT=$AT_PORT"
     echo "=== ATI ==="
-    COMMAND='ATI' gcom -d /dev/ttyUSB3 -s /etc/gcom/getrun_at.gcom
+    COMMAND='ATI' gcom -d "$AT_PORT" -s /etc/gcom/getrun_at.gcom | sed -E 's/(IMEI: )[0-9]+/\1REDACTED/'
+    echo "=== AT+CGMR ==="
+    COMMAND='AT+CGMR' gcom -d "$AT_PORT" -s /etc/gcom/getrun_at.gcom
+    echo "=== AT+GTUSBMODE? ==="
+    COMMAND='AT+GTUSBMODE?' gcom -d "$AT_PORT" -s /etc/gcom/getrun_at.gcom
     echo "=== AT+CGDCONT? ==="
-    COMMAND='AT+CGDCONT?' gcom -d /dev/ttyUSB3 -s /etc/gcom/getrun_at.gcom
+    COMMAND='AT+CGDCONT?' gcom -d "$AT_PORT" -s /etc/gcom/getrun_at.gcom
     echo "=== AT+CGACT? ==="
-    COMMAND='AT+CGACT?' gcom -d /dev/ttyUSB3 -s /etc/gcom/getrun_at.gcom
+    COMMAND='AT+CGACT?' gcom -d "$AT_PORT" -s /etc/gcom/getrun_at.gcom
   } > "$REMOTE_DIR/modem_snapshot_${TS}.log" 2>&1 || true
 fi
 

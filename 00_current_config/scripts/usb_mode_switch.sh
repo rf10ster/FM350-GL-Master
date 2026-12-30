@@ -1,22 +1,28 @@
 #!/bin/bash
 
+is_safe_at_candidate() {
+	local port="$1"
+	local tty_path interface_path subclass protocol
+
+	tty_path="$(readlink -f "/sys/class/tty/${port##*/}/device" 2>/dev/null)"
+	interface_path="${tty_path%/*}"
+	subclass="$(cat "$interface_path/bInterfaceSubClass" 2>/dev/null)"
+	protocol="$(cat "$interface_path/bInterfaceProtocol" 2>/dev/null)"
+	[ "$subclass:$protocol" != "42:01" ]
+}
+
 detect_at_port() {
 	local port
 
 	for port in /dev/ttyUSB*; do
-		[ -e "$port" ] || continue
+		[ -c "$port" ] || continue
+		is_safe_at_candidate "$port" || continue
 		if command -v socat >/dev/null 2>&1; then
 			if printf 'AT\r' | socat -T2 - "$port,raw,echo=0,crnl" 2>/dev/null | grep -q "OK"; then
 				echo "$port"
 				return 0
 			fi
 		fi
-	done
-
-	for port in /dev/ttyUSB*; do
-		[ -e "$port" ] || continue
-		echo "$port"
-		return 0
 	done
 
 	return 1
@@ -26,12 +32,19 @@ send_at() {
 	local port="$1"
 	local cmd="$2"
 
-	if command -v socat >/dev/null 2>&1; then
-		printf '%s\r' "$cmd" | socat -T10 - "$port,raw,echo=0,crnl"
-	else
-		printf '%s\r' "$cmd" > "$port"
-		echo "socat not found; command written to $port without response capture"
-	fi
+	[ -c "$port" ] || {
+		echo "Refusing non-character AT port: $port" >&2
+		return 1
+	}
+	is_safe_at_candidate "$port" || {
+		echo "Refusing USB interface subclass/protocol 42:01: $port" >&2
+		return 1
+	}
+	command -v socat >/dev/null 2>&1 || {
+		echo "socat is required for bounded AT commands" >&2
+		return 1
+	}
+	printf '%s\r' "$cmd" | socat -T10 - "$port,raw,echo=0,crnl"
 }
 
 if ! AT_PORT="$(detect_at_port)"; then
@@ -40,21 +53,6 @@ if ! AT_PORT="$(detect_at_port)"; then
 fi
 
 echo "Detected AT port: $AT_PORT"
-echo "1) MBIM-like (usbnet=0)"
-echo "2) QMI-like (usbnet=3)"
-read -r -p "Choose mode [1/2]: " c
-
-case "$c" in
-	1)
-		echo "Sending AT+QCFG=\"usbnet\",0"
-		send_at "$AT_PORT" 'AT+QCFG="usbnet",0'
-		;;
-	2)
-		echo "Sending AT+QCFG=\"usbnet\",3"
-		send_at "$AT_PORT" 'AT+QCFG="usbnet",3'
-		;;
-	*)
-		echo "Unknown choice: $c"
-		exit 1
-		;;
-esac
+echo "Querying Fibocom USB mode (read-only)"
+send_at "$AT_PORT" 'AT+GTUSBMODE?'
+echo "Mode changes are disabled until the firmware-specific GTUSBMODE map is verified."

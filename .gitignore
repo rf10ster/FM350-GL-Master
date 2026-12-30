@@ -6,3 +6,7 @@
 .idea/
 *.bin
 *.hex
+/00_current_config/backups/
+/02_firmware/files/official/n3xqv02w.zip
+/02_firmware/files/official/n3xqv02w.html
+/photos/

@@ -1,22 +1,28 @@
 #!/bin/bash
 
+is_safe_at_candidate() {
+  local port="$1"
+  local tty_path interface_path subclass protocol
+
+  tty_path="$(readlink -f "/sys/class/tty/${port##*/}/device" 2>/dev/null)"
+  interface_path="${tty_path%/*}"
+  subclass="$(cat "$interface_path/bInterfaceSubClass" 2>/dev/null)"
+  protocol="$(cat "$interface_path/bInterfaceProtocol" 2>/dev/null)"
+  [ "$subclass:$protocol" != "42:01" ]
+}
+
 detect_at_port() {
   local port
 
   for port in /dev/ttyUSB*; do
-    [ -e "$port" ] || continue
+    [ -c "$port" ] || continue
+    is_safe_at_candidate "$port" || continue
     if command -v socat >/dev/null 2>&1; then
       if printf 'AT\r' | socat -T2 - "$port,raw,echo=0,crnl" 2>/dev/null | grep -q "OK"; then
         echo "$port"
         return 0
       fi
     fi
-  done
-
-  for port in /dev/ttyUSB*; do
-    [ -e "$port" ] || continue
-    echo "$port"
-    return 0
   done
 
   return 1

@@ -180,6 +180,7 @@ proto_atc_init_config() {
     available=1
     proto_config_add_string "device:device"
     proto_config_add_string "apn"
+    proto_config_add_string "pdptype"
     proto_config_add_string "pincode"
     proto_config_add_string "pdp"
     proto_config_add_string "auth"
@@ -188,6 +189,26 @@ proto_atc_init_config() {
     proto_config_add_string "atc_debug"
     proto_config_add_string "delay"
     proto_config_add_defaults
+}
+
+wait_for_device_ready() {
+    local wait_seconds=0
+    local stable_seconds=0
+    local max_wait=30
+
+    while [ "$wait_seconds" -lt "$max_wait" ]
+    do
+        if [ -c "$device" ]; then
+            stable_seconds=$((stable_seconds + 1))
+            [ "$stable_seconds" -ge 5 ] && return 0
+        else
+            stable_seconds=0
+        fi
+        sleep 1
+        wait_seconds=$((wait_seconds + 1))
+    done
+    echo "AT device is not stable: $device"
+    return 1
 }
 
 proto_atc_setup () {
@@ -205,6 +226,7 @@ proto_atc_setup () {
     mkdir -p $sms_rx_folder
 
     [ -n "$delay" ] && sleep "$delay" || sleep 1
+    wait_for_device_ready || return 1
 
     [ -z $ifname ] && {
         devname=$(basename $device)
@@ -234,19 +256,27 @@ proto_atc_setup () {
 
 # Set error codes to verbose
     atOut=$(COMMAND='AT+CMEE=2' gcom -d "$device" -s /etc/gcom/run_at.gcom)
-    while [ $atOut != 'OK' ]
+    local ready_attempts=0
+    while [ "$atOut" != 'OK' ] && [ "$ready_attempts" -lt 30 ]
     do
         echo 'Modem not ready yet: '$atOut
         sleep 1
+        [ -c "$device" ] || return 1
         atOut=$(COMMAND='AT+CMEE=2' gcom -d "$device" -s /etc/gcom/run_at.gcom)
+        ready_attempts=$((ready_attempts + 1))
     done
+    [ "$atOut" = 'OK' ] || return 1
     
 # Check SIMcard and PIN status
     atOut=$(COMMAND='AT+CPIN?' gcom -d "$device" -s /etc/gcom/getrun_at.gcom | grep CPIN: | awk -F ' ' '{print $2 $3}' | sed -e 's/[\r\n]//g')
-    while [ -z "$atOut" ]
+    local sim_attempts=0
+    while [ -z "$atOut" ] && [ "$sim_attempts" -lt 30 ]
     do
+        [ -c "$device" ] || return 1
         atOut=$(COMMAND='AT+CPIN?' gcom -d "$device" -s /etc/gcom/getrun_at.gcom | grep CPIN: | awk -F ' ' '{print $2 $3}' | sed -e 's/[\r\n]//g')
+        sim_attempts=$((sim_attempts + 1))
     done
+    [ -n "$atOut" ] || return 1
     case $atOut in
         READY )
             echo SIMcard ready
@@ -277,9 +307,8 @@ proto_atc_setup () {
             ;;
     esac
 
-# Enable flightmode
-    atOut=$(COMMAND='AT+CFUN=4' gcom -d "$device" -s /etc/gcom/run_at.gcom)
-    [ "$atOut" != 'OK' ] && echo $atOut
+# Do not toggle flight mode during ATC startup. On this FM350 composition,
+# CFUN transitions can reset USB and invalidate the selected tty device.
     conStatus=offline
 
 # Get modem manufactor and model
@@ -317,10 +346,14 @@ proto_atc_setup () {
     atOut=$(COMMAND='AT+CGEREP=2,1' gcom -d "$device" -s /etc/gcom/run_at.gcom)
     [ "$atOut" != 'OK' ] && echo $atOut
 
-# Configure PDPcontext, initial profile and profile 1
-    atOut=$(COMMAND='AT+EIAAPN="'$apn'"',0,'"'$pdp'","'$pdp'",'$auth',"'$username'","'$password'"' gcom -d "$device" -s /etc/gcom/run_at.gcom)
-    [ "$atOut" != 'OK' ] && echo $atOut
+# Configure PDP context with the standard command. This FM350 build rejects
+# the vendor EIAAPN command, so do not send it before CGDCONT.
     atOut=$(COMMAND='AT+CGDCONT=1,"'$pdp'","'$apn'"' gcom -d "$device" -s /etc/gcom/run_at.gcom)
+    [ "$atOut" != 'OK' ] && echo $atOut
+
+# Start the PDP session explicitly. Do not rely on CFUN or a later URC to
+# initiate activation: CFUN transitions can reset USB and lose the tty.
+    atOut=$(COMMAND='AT+CGACT=1,1' gcom -d "$device" -s /etc/gcom/run_at.gcom)
     [ "$atOut" != 'OK' ] && echo $atOut
 
 # Timezone reporting
@@ -335,9 +368,9 @@ proto_atc_setup () {
     atOut=$(COMMAND='AT+CNMI=2,1' gcom -d "$device" -s /etc/gcom/run_at.gcom)
     [ "$atOut" != 'OK' ] && echo $atOut
 
-# Disable flightmode
+# Keep the existing modem registration; do not force a USB-resetting CFUN change.
     echo Activate modem
-    COMMAND='AT+CFUN=1' gcom -d "$device" -s /etc/gcom/at.gcom
+    COMMAND='AT+CGPADDR=1' gcom -d "$device" -s /etc/gcom/at.gcom
     
     while read URCline
     do
