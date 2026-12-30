@@ -145,6 +145,19 @@ tried; a separate `AT^RESET` modem reset did not select a documented USB
 composition. Do not infer that `USBSWITCH=1` selects QMI or test guessed
 values.
 
+Persistence trial on 2026-12-31, using the exact `T77W968.F1.0.0.5.2.VZ.013`
+firmware: the forum-reported `AT^SETMODE=1` returned `OK`, but the immediate
+`AT^SETMODE?` readback remained `0`; `AT^SETMODE=?` returned only `OK` without
+an allowed-value list. To test persistence independently of the host selector,
+`/etc/rc.local` was temporarily changed to a no-op, then the router was
+rebooted. The modem still enumerated as `413c:81d7`, USB configuration 2,
+with `cdc_mbim`; the QMI profile remained down. Thus this command did not make
+configuration 1 the modem's startup selection on this firmware. The original
+QMI boot selector was restored and run manually; configuration 1, `qmi_wwan`,
+the DHCP child, and lease `10.184.35.204/29` returned, with the Wi-Fi default
+route unchanged. No other undocumented `USBSWITCH` or `SETMODE` values were
+tried because this firmware reports no supported-value map.
+
 The published M.2 upgrade statement does not certify every M.2 WWAN card.
 Before installing this module, verify the slot's card size/key and electrical
 interfaces, power requirements, antenna connectors/bands, and modem firmware
